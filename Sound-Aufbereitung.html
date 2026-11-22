@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sound-Aufbereitung</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: Werkstatt-Werkzeug, klar und direkt, für RC-Bastler
+   IDEA: ein Mischpult-Streifen pro Sound, wie Kanalzüge auf einem Pult
+   PICTURE: Liste der Sounds mit großer Wellenform vorher/nachher
+   COLOUR and TYPE: Logo-Blau als Feld, Gelb als Akzent; Barlow Semi Condensed + Barlow
+   LAYOUT: Einstellungen links als Pultleiste, Sounds rechts; unter 860px gestapelt */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#0c1230);--panel:light-dark(#ffffff,#141c44);--ink:light-dark(#121833,#eef1ff);--mute:light-dark(#5a6283,#a6aed3);--line:light-dark(#dfe3f0,#26305e);--blue:#1f4fff;--blue2:light-dark(#e8edff,#1a2560);--yel:#ffd21f;--wave:light-dark(#1f4fff,#7f9bff);--wave0:light-dark(#c6cde6,#3a4577)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Barlow Semi Condensed",Barlow,sans-serif}
+header{background:var(--blue);color:#fff;padding:clamp(20px,3vw,36px) max(5vw,16px)}
+header h1{margin:0;font-size:clamp(32px,4.5vw,48px);line-height:1.05;font-weight:800}
+header p{margin:.4em 0 0;max-width:62ch;color:#dfe6ff}
+.wrap{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;padding:24px max(5vw,16px) 48px;max-width:1240px;margin:auto}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}main{order:-1}}
+.desk{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;align-self:start}
+.desk h2{margin:0 0 10px;font-size:20px}
+.f{margin:0 0 16px}.f label.t{display:block;font-weight:600;margin-bottom:4px}
+.f small{display:block;color:var(--mute);font-size:13px;line-height:1.4;margin-top:4px}
+select{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+.chk{display:flex;gap:10px;align-items:flex-start;margin:0 0 12px;cursor:pointer}
+.chk input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--blue);flex:none}
+.chk span b{display:block;font-weight:600}.chk span i{display:block;font-style:normal;color:var(--mute);font-size:13px;line-height:1.4}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.drop{border:2px dashed var(--blue);border-radius:14px;background:var(--blue2);padding:28px 18px;text-align:center;cursor:pointer;transition:background .15s}
+.drop.on{background:var(--yel);color:#121833}
+.drop strong{display:block;font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-size:24px}
+.drop span{color:var(--mute)}.drop.on span{color:#121833}
+.sum{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin:18px 0 12px}
+.sum .num{font-size:28px;font-weight:800;line-height:1}.sum div span{display:block;color:var(--mute);font-size:13px}
+.sum .sp{flex:1}
+button{font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--yel);border-color:var(--yel);color:#121833}
+button:disabled{opacity:.45;cursor:default}
+.list{display:grid;gap:12px}
+.item{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:10px}
+.top{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
+.top .nm{font-weight:600;overflow-wrap:anywhere}.top .meta{color:var(--mute);font-size:14px;white-space:nowrap}
+.top .x{margin-left:auto;min-height:36px;padding:4px 12px}
+.fig{position:relative;height:84px;border-radius:8px;background:var(--bg)}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row .chk{margin:0 8px 0 0;align-items:center}.row .chk span{font-size:14px}
+.tag{font-size:13px;padding:2px 8px;border-radius:99px;background:var(--blue2);color:var(--ink);white-space:nowrap}
+.err{color:#d23a2a;font-weight:600}
+.empty{color:var(--mute);text-align:center;padding:24px}
+.note{color:var(--mute);font-size:13px;margin-top:14px}
+@media(prefers-reduced-motion:reduce){.drop{transition:none}}
+</style>
+</head>
+<body>
+<header>
+<h1>Sound-Aufbereitung</h1>
+<p>Macht aus WAV, MP3, OGG, M4A oder FLAC fertige Sounddateien für RC-Soundmodule: Mono, 16 Bit, passende Abtastrate, gefiltert und gekürzt. Alles läuft in deinem Browser, nichts wird hochgeladen.</p>
+</header>
+<div class="wrap">
+<aside class="desk">
+<h2>Einstellungen</h2>
+<div class="f"><label class="t" for="rate">Abtastrate</label>
+<select id="rate"><option value="44100">44.100 Hz – beste</option><option value="32000">32.000 Hz</option><option value="22050" selected>22.050 Hz – empfohlen</option><option value="16000">16.000 Hz</option><option value="11025">11.025 Hz – klein</option></select>
+<small>Niedriger = kleinere Dateien, aber weniger Höhen.</small></div>
+<div class="f"><label class="t" for="hp">Lautsprecher-Filter</label>
+<select id="hp"><option value="0">Aus</option><option value="40">Box – ab 40 Hz</option><option value="80">Groß ≥ 40 mm – ab 80 Hz</option><option value="150" selected>Mittel 28–40 mm – ab 150 Hz</option><option value="250">Klein ≤ 28 mm – ab 250 Hz</option></select>
+<small>Bässe, die der Lautsprecher nicht kann, kosten nur Leistung und verzerren. Alles darunter wird weggefiltert.</small></div>
+<label class="chk"><input type="checkbox" id="norm" checked><span><b>Lautstärke angleichen</b><i>Hebt jede Datei auf −1 dB Spitze an.</i></span></label>
+<label class="chk"><input type="checkbox" id="comp"><span><b>Leise Stellen anheben</b><i>Kompressor: gleichmäßiger, besser hörbar neben Motorsound.</i></span></label>
+<label class="chk"><input type="checkbox" id="speech"><span><b>Sprache klarer</b><i>Leichte Anhebung um 2,5 kHz, gut für Durchsagen.</i></span></label>
+<label class="chk"><input type="checkbox" id="trim" checked><span><b>Stille vorn und hinten kürzen</b><i>Spart Speicher und Startverzögerung. Loops werden nie gekürzt.</i></span></label>
+<label class="chk"><input type="checkbox" id="clean" checked><span><b>Dateinamen bereinigen</b><i>Kleinschreibung, Umlaute und Leerzeichen ersetzen, z. B. „Hupe kurz“ → hupe_kurz.wav</i></span></label>
+<p class="note">Ändert sich eine Einstellung, werden alle Dateien neu berechnet.</p>
+</aside>
+<main>
+<div class="drop" id="drop" tabindex="0" role="button" aria-label="Dateien auswählen"><strong>Sounddateien hierher ziehen</strong><span>oder klicken zum Auswählen · WAV, MP3, OGG, M4A, FLAC</span></div>
+<input type="file" id="file" accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac" multiple hidden>
+<div class="sum"><div><div class="num" id="sN">0</div><span>Dateien</span></div><div><div class="num" id="sS">0 KB</div><span>Gesamtgröße</span></div><div><div class="num" id="sT">0,0 s</div><span>Gesamtlänge</span></div><div class="sp"></div><button id="clear" disabled>Alle entfernen</button><button class="pri" id="zip" disabled>Alle als ZIP speichern</button></div>
+<div class="list" id="list"><div class="empty">Noch keine Dateien. Zieh zum Beispiel <b>loop.wav</b>, <b>start.wav</b> und <b>hupe.mp3</b> hierher.</div></div>
+<p class="note">Dateien mit „loop“ im Namen werden automatisch als Loop markiert und nicht gekürzt. Du kannst das pro Datei umstellen.</p>
+</main>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const items=[];let actx=null,dl=null,uid=0,timer=null;
+const opt=()=>({rate:+$('rate').value,hp:+$('hp').value,norm:$('norm').checked,comp:$('comp').checked,speech:$('speech').checked,trim:$('trim').checked,clean:$('clean').checked});
+const kb=b=>(b/1024).toLocaleString('de-DE',{maximumFractionDigits:b<102400?1:0})+' KB';
+const sec=s=>s.toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1})+' s';
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function cleanName(n,on){let b=n.replace(/\.[^.]+$/,'');
+ if(on){b=b.replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/Ä/g,'Ae').replace(/Ö/g,'Oe').replace(/Ü/g,'Ue').replace(/ß/g,'ss').replace(/\s+/g,'_').replace(/[^A-Za-z0-9._-]/g,'').toLowerCase();}
+ return (b||'sound')+'.wav';}
+
+async function render(it,o){
+ const src=it.buf,len=Math.max(1,Math.ceil(src.duration*o.rate));
+ const oc=new OfflineAudioContext(1,len,o.rate);
+ const s=oc.createBufferSource();s.buffer=src;let n=s;
+ if(o.hp>0){for(let i=0;i<2;i++){const f=oc.createBiquadFilter();f.type='highpass';f.frequency.value=o.hp;f.Q.value=0.707;n.connect(f);n=f;}}
+ if(o.speech){const f=oc.createBiquadFilter();f.type='peaking';f.frequency.value=2500;f.Q.value=1;f.gain.value=4;n.connect(f);n=f;}
+ if(o.comp){const c=oc.createDynamicsCompressor();c.threshold.value=-26;c.knee.value=10;c.ratio.value=4;c.attack.value=.003;c.release.value=.25;n.connect(c);n=c;}
+ n.connect(oc.destination);s.start();
+ let d=(await oc.startRendering()).getChannelData(0).slice();
+ if(o.trim&&!it.loop){const th=Math.pow(10,-45/20);let a=0,b=d.length-1;
+  while(a<d.length&&Math.abs(d[a])<th)a++;while(b>a&&Math.abs(d[b])<th)b--;
+  const pad=Math.round(o.rate*.01);a=Math.max(0,a-pad);b=Math.min(d.length-1,b+pad);
+  d=d.slice(a,b+1);const fd=Math.min(Math.round(o.rate*.005),d.length>>1);
+  for(let i=0;i<fd;i++){const g=i/fd;d[i]*=g;d[d.length-1-i]*=g;}}
+ if(o.norm){let p=0;for(const v of d)p=Math.max(p,Math.abs(v));if(p>1e-6){const g=.891/p;for(let i=0;i<d.length;i++)d[i]*=g;}}
+ return d;}
+
+function wav(d,rate){const n=d.length,b=new ArrayBuffer(44+n*2),v=new DataView(b);
+ const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
+ w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+ v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+ for(let i=0;i<n;i++){const s=Math.max(-1,Math.min(1,d[i]));v.setInt16(44+i*2,s<0?Math.round(s*32768):Math.round(s*32767),true);}
+ return new Uint8Array(b);}
+
+const crcT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function crc(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=crcT[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+function zip(files){const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+ for(const f of files){const nm=enc.encode(f.name),c=crc(f.data),sz=f.data.length;
+  const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,c,true);h.setUint32(18,sz,true);h.setUint32(22,sz,true);h.setUint16(26,nm.length,true);
+  parts.push(new Uint8Array(h.buffer),nm,f.data);
+  const e=new DataView(new ArrayBuffer(46));e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(8,0x0800,true);e.setUint32(16,c,true);e.setUint32(20,sz,true);e.setUint32(24,sz,true);e.setUint16(28,nm.length,true);e.setUint32(42,off,true);
+  cen.push(new Uint8Array(e.buffer),nm);off+=30+nm.length+sz;}
+ const cs=cen.reduce((a,u)=>a+u.length,0),end=new DataView(new ArrayBuffer(22));
+ end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,cs,true);end.setUint32(16,off,true);
+ return new Blob([...parts,...cen,new Uint8Array(end.buffer)],{type:'application/zip'});}
+
+function uniq(list){const seen={};return list.map(f=>{let n=f.name,k=n.toLowerCase(),i=2;while(seen[k]){n=f.name.replace(/\.wav$/,'_'+i+++'.wav');k=n.toLowerCase();}seen[k]=1;return {...f,name:n};});}
+
+async function save(name,blob){
+ if(dl){try{await dl.save({filename:name,data:blob});}catch(e){if(e&&e.code!=='declined')alertBox('Speichern nicht möglich: '+(e.message||e.code));}return;}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+function alertBox(t){const p=document.createElement('p');p.className='err';p.textContent=t;$('list').prepend(p);setTimeout(()=>p.remove(),6000);}
+
+function draw(it){const c=document.querySelector(`[data-id="${it.id}"] canvas`);if(!c)return;
+ const W=c.clientWidth,H=c.clientHeight,r=devicePixelRatio||1;c.width=W*r;c.height=H*r;const g=c.getContext('2d');g.scale(r,r);g.clearRect(0,0,W,H);
+ const col=v=>{const e=document.createElement('i');e.style.color=`var(${v})`;document.body.appendChild(e);const c=getComputedStyle(e).color;e.remove();return c;};
+ const lay=(d,col)=>{if(!d||!d.length)return;g.fillStyle=col;const st=d.length/W;for(let x=0;x<W;x++){let mn=1,mx=-1;const a=Math.floor(x*st),b=Math.max(a+1,Math.floor((x+1)*st));for(let i=a;i<b&&i<d.length;i+=Math.max(1,(b-a)>>6)){const v=d[i];if(v<mn)mn=v;if(v>mx)mx=v;}g.fillRect(x,(1-mx)*H/2,1,Math.max(1,(mx-mn)*H/2));}};
+ lay(it.orig,col('--wave0'));lay(it.out,col('--wave'));}
+
+function row(it){const o=opt();const fn=cleanName(it.file.name,o.clean);
+ const info=it.err?`<span class="err">${esc(it.err)}</span>`:it.out?`<span class="tag">${sec(it.out.length/o.rate)}</span><span class="tag">${kb(44+it.out.length*2)}</span><span class="tag">vorher ${kb(it.file.size)}</span>`:'<span class="tag">wird berechnet …</span>';
+ return `<div class="item" data-id="${it.id}"><div class="top"><span class="nm">${esc(fn)}</span><span class="meta">aus ${esc(it.file.name)}${it.buf?` · ${it.buf.numberOfChannels===1?'mono':'stereo'} · ${it.buf.sampleRate.toLocaleString('de-DE')} Hz`:''}</span><button class="x" data-a="del" aria-label="Entfernen">✕</button></div>
+ <div class="fig"><canvas></canvas></div>
+ <div class="row"><label class="chk"><input type="checkbox" data-a="loop" ${it.loop?'checked':''}><span>Loop (nicht kürzen)</span></label>${info}<span style="flex:1"></span>
+ <button data-a="po" ${it.buf?'':'disabled'}>▶ Original</button><button data-a="pn" ${it.out?'':'disabled'}>▶ Ergebnis</button><button data-a="sv" ${it.out?'':'disabled'}>Speichern</button></div></div>`;}
+
+function show(){const L=$('list');
+ L.innerHTML=items.length?items.map(row).join(''):'<div class="empty">Noch keine Dateien. Zieh zum Beispiel <b>loop.wav</b>, <b>start.wav</b> und <b>hupe.mp3</b> hierher.</div>';
+ items.forEach(draw);const o=opt(),done=items.filter(i=>i.out);
+ $('sN').textContent=items.length;$('sS').textContent=kb(done.reduce((a,i)=>a+44+i.out.length*2,0));$('sT').textContent=sec(done.reduce((a,i)=>a+i.out.length/o.rate,0));
+ $('zip').disabled=!done.length;$('clear').disabled=!items.length;}
+
+async function proc(it){const o=opt();it.out=null;
+ try{if(!it.buf){actx=actx||new AudioContext();it.buf=await actx.decodeAudioData(await it.file.arrayBuffer());it.orig=it.buf.getChannelData(0);}
+  it.out=await render(it,o);it.err=null;}catch(e){it.err='Datei konnte nicht gelesen werden – Format wird von diesem Browser evtl. nicht unterstützt.';}
+ show();}
+const all=()=>{clearTimeout(timer);timer=setTimeout(()=>{items.forEach(i=>i.out=null);show();items.reduce((p,i)=>p.then(()=>proc(i)),Promise.resolve());},150);};
+
+function add(fs){for(const f of fs){const it={id:++uid,file:f,loop:/loop/i.test(f.name),buf:null,orig:null,out:null,err:null};items.push(it);}show();
+ items.filter(i=>!i.out&&!i.err).reduce((p,i)=>p.then(()=>proc(i)),Promise.resolve());}
+
+let au=null;
+function play(it,which){if(au){au.pause();URL.revokeObjectURL(au.src);}
+ const blob=which==='po'?it.file:new Blob([wav(it.out,opt().rate)],{type:'audio/wav'});
+ au=new Audio(URL.createObjectURL(blob));au.play().catch(()=>alertBox('Wiedergabe nicht möglich.'));}
+
+$('drop').onclick=()=>$('file').click();
+$('drop').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click();}};
+$('file').onchange=e=>{add(e.target.files);e.target.value='';};
+['dragenter','dragover'].forEach(t=>$('drop').addEventListener(t,e=>{e.preventDefault();$('drop').classList.add('on');}));
+['dragleave','drop'].forEach(t=>$('drop').addEventListener(t,e=>{e.preventDefault();$('drop').classList.remove('on');}));
+$('drop').addEventListener('drop',e=>add(e.dataTransfer.files));
+['rate','hp','norm','comp','speech','trim'].forEach(id=>$(id).onchange=all);
+$('clean').onchange=show;
+$('list').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=+b.closest('.item').dataset.id,it=items.find(i=>i.id===id);if(!it)return;
+ const a=b.dataset.a;if(a==='del'){items.splice(items.indexOf(it),1);show();}
+ else if(a==='loop'){it.loop=b.checked;proc(it);}
+ else if(a==='po'||a==='pn')play(it,a);
+ else if(a==='sv'){const n=cleanName(it.file.name,opt().clean),d=wav(it.out,opt().rate);
+  if(dl)save(n.replace(/\.wav$/,'.zip'),zip([{name:n,data:d}]));else save(n,new Blob([d],{type:'audio/wav'}));}};
+$('zip').onclick=()=>{const o=opt();const fs=uniq(items.filter(i=>i.out).map(i=>({name:cleanName(i.file.name,o.clean),data:wav(i.out,o.rate)})));save('sounds.zip',zip(fs));};
+$('clear').onclick=()=>{items.length=0;show();};
+const ro=new ResizeObserver(()=>items.forEach(draw));ro.observe($('list'));
+if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{dl=d;}).catch(()=>{});
+show();
+}
+</script>
+</body>
+</html>
